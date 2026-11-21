@@ -1,0 +1,16 @@
+{
+  "name": "Type Orbit",
+  "short_name": "Type Orbit",
+  "description": "Private, bilingual typing practice and gaming app.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0F17",
+  "theme_color": "#0B0F17",
+  "icons": [
+    {
+      "src": "/icons/orbit.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

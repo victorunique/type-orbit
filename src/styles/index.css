@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+:root {
+  --bg-app: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-untyped: #94a3b8;
+  --text-current: #0f172a;
+  --bg-current: rgba(2, 132, 199, 0.14);
+  --text-correct: #059669;
+  --text-incorrect: #e11d48;
+  --bg-incorrect: rgba(225, 29, 72, 0.16);
+  --accent-primary: #0284c7;
+  --accent-amber: #d97706;
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-typing-en: 'JetBrains Mono', 'Fira Code', 'SF Mono', Consolas, monospace;
+  --font-typing-zh: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+}
+
+.dark {
+  --bg-app: #0b0f17;
+  --bg-surface: #131b2e;
+  --bg-surface-muted: #1b253d;
+  --border-subtle: #1e293b;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-untyped: #64748b;
+  --text-current: #f8fafc;
+  --bg-current: rgba(56, 189, 248, 0.18);
+  --text-correct: #34d399;
+  --text-incorrect: #fb7185;
+  --bg-incorrect: rgba(244, 63, 94, 0.24);
+  --accent-primary: #38bdf8;
+  --accent-amber: #fbbf24;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.typing-font-en {
+  font-family: var(--font-typing-en);
+}
+
+.typing-font-zh {
+  font-family: var(--font-typing-zh);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.caret-line {
+  box-shadow: inset 2px 0 0 0 var(--accent-primary);
+}
+
+.caret-block {
+  background-color: var(--accent-primary) !important;
+  color: #0b0f17 !important;
+  border-radius: 3px;
+}
+
+.caret-underline {
+  box-shadow: inset 0 -2px 0 0 var(--accent-primary);
+}
+
+.token-corrected {
+  text-decoration: underline dotted var(--accent-amber);
+  text-underline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

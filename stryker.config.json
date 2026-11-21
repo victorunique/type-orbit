@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "packageManager": "npm",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.config.ts"
+  },
+  "mutate": [
+    "src/engine/**/*.ts",
+    "!src/engine/**/cli.ts",
+    "src/features/library/textCleaner.ts",
+    "src/features/library/segmenter.ts"
+  ],
+  "ignoreStatic": true,
+  "reporters": ["clear-text", "progress", "json"],
+  "thresholds": {
+    "high": 90,
+    "low": 85,
+    "break": 85
+  },
+  "concurrency": 4
+}
