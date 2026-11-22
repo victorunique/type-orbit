@@ -99,7 +99,7 @@ export function ProgressPage(): React.JSX.Element {
                 <div>
                   <span className="font-semibold">{s.passageTitle}</span>
                   <span className="ml-2 text-xs text-[var(--text-secondary)]">
-                    {s.gameMode} • {s.language.toUpperCase()} • {s.playerName}
+                    Classic ({s.practiceType}) • {s.language.toUpperCase()} • {s.playerName}
                   </span>
                 </div>
                 <div className="flex items-center gap-4 tabular-nums">

@@ -1,8 +1,8 @@
-import type { AchievementRecord, DailyProgress, GameResult, PracticeSession } from '@/types/schema';
+import type { AchievementRecord, DailyProgress, PracticeSession } from '@/types/schema';
 
 export interface AchievementDefinition {
   readonly id: string;
-  readonly category: 'Speed' | 'Accuracy' | 'Consistency' | 'Practice' | 'Games' | 'Library';
+  readonly category: 'Speed' | 'Accuracy' | 'Consistency' | 'Practice' | 'Modes' | 'Library';
   readonly title: string;
   readonly description: string;
   readonly target: number;
@@ -20,9 +20,9 @@ export const ACHIEVEMENT_DEFINITIONS: readonly AchievementDefinition[] = [
   { id: 'first-steps', category: 'Practice', title: 'First Steps', description: 'Complete your first practice session.', target: 1 },
   { id: 'habit-hero', category: 'Practice', title: 'Habit Hero', description: 'Reach a 3-day practice streak.', target: 3 },
   { id: 'practice-veteran', category: 'Practice', title: 'Practice Veteran', description: 'Complete 25 practice sessions.', target: 25 },
-  { id: 'ghost-buster', category: 'Games', title: 'Ghost Buster', description: 'Win a Race mode match.', target: 1 },
-  { id: 'chase-champion', category: 'Games', title: 'Chase Champion', description: 'Catch the thief in Chase mode.', target: 1 },
-  { id: 'combo-master', category: 'Games', title: 'Combo Master', description: 'Reach a 50+ combo in any session.', target: 50 },
+  { id: 'timed-sprinter', category: 'Modes', title: 'Timed Sprinter', description: 'Complete a Classic Time session.', target: 1 },
+  { id: 'focus-flow', category: 'Modes', title: 'Focus Flow', description: 'Complete a Classic Focus session.', target: 1 },
+  { id: 'combo-master', category: 'Modes', title: 'Combo Master', description: 'Reach a 50+ combo in any session.', target: 50 },
   { id: 'bookworm', category: 'Library', title: 'Bookworm', description: 'Complete 5 distinct passages.', target: 5 },
   { id: 'knowledge-explorer', category: 'Library', title: 'Knowledge Explorer', description: 'Complete 15 distinct passages.', target: 15 },
 ];
@@ -35,14 +35,13 @@ interface AggregateStats {
   readonly bestStreak: number;
   readonly bestCombo: number;
   readonly totalSessions: number;
-  readonly raceWins: number;
-  readonly chaseWins: number;
+  readonly timedSessions: number;
+  readonly focusSessions: number;
   readonly distinctPassages: number;
 }
 
 function summarizeStats(
   sessions: readonly PracticeSession[],
-  games: readonly GameResult[],
   dailyList: readonly DailyProgress[],
 ): AggregateStats {
   return {
@@ -51,10 +50,10 @@ function summarizeStats(
     bestAcc: Math.floor(Math.max(0, ...sessions.map((s) => s.accuracy))),
     bestCons: Math.floor(Math.max(0, ...sessions.map((s) => s.consistency))),
     bestStreak: Math.max(0, ...dailyList.map((d) => d.streakCount)),
-    bestCombo: Math.max(0, ...games.map((g) => g.bestCombo)),
+    bestCombo: Math.max(0, ...sessions.map((s) => s.bestCombo ?? 0)),
     totalSessions: sessions.length,
-    raceWins: games.filter((g) => g.gameMode === 'race' && g.outcome === 'win').length,
-    chaseWins: games.filter((g) => g.gameMode === 'chase' && g.outcome === 'win').length,
+    timedSessions: sessions.filter((s) => s.practiceType === 'time').length,
+    focusSessions: sessions.filter((s) => s.practiceType === 'focus').length,
     distinctPassages: new Set(sessions.map((s) => s.passageId)).size,
   };
 }
@@ -72,8 +71,8 @@ function computeProgress(def: AchievementDefinition, s: AggregateStats): number 
     'first-steps': s.totalSessions,
     'habit-hero': s.bestStreak,
     'practice-veteran': s.totalSessions,
-    'ghost-buster': s.raceWins,
-    'chase-champion': s.chaseWins,
+    'timed-sprinter': s.timedSessions,
+    'focus-flow': s.focusSessions,
     'combo-master': s.bestCombo,
     bookworm: s.distinctPassages,
     'knowledge-explorer': s.distinctPassages,
@@ -84,12 +83,11 @@ function computeProgress(def: AchievementDefinition, s: AggregateStats): number 
 export function evaluateAchievements(
   existing: readonly AchievementRecord[],
   sessions: readonly PracticeSession[],
-  games: readonly GameResult[],
   dailyList: readonly DailyProgress[],
   nowIso: string,
 ): AchievementRecord[] {
   const byId = new Map(existing.map((r) => [r.achievementId, r]));
-  const stats = summarizeStats(sessions, games, dailyList);
+  const stats = summarizeStats(sessions, dailyList);
   return ACHIEVEMENT_DEFINITIONS.map((def) => {
     const prev = byId.get(def.id);
     const progress = Math.min(def.target, computeProgress(def, stats));

@@ -12,9 +12,9 @@
 
 Type Orbit 的界面设计围绕四项黄金准则展开：
 
-1. **Typing First, Gaming Second（打字绝对优先，游戏克制赋能）**：
-   - 在任何练习或游戏模式下，**打字文本区（Typing Viewport）必须始终占据屏幕的视觉重心（黄金居中偏上位置）**。
-   - 赛车轨道（Race）与警匪追逐画布（Chase）均收束在打字区正上方的紧凑横幅（高度不超过 `120px - 140px`）内，严禁使用遮挡正文的全屏粒子特效、剧烈震屏或导致文本行跳动的动画。
+1. **Pure Classic Typing First（纯粹经典打字体验优先）**：
+   - 在任何练习子模式下，**打字文本区（Typing Viewport）必须始终占据屏幕的视觉重心（黄金居中偏上位置）**。
+   - 严禁使用遮挡正文的全屏粒子特效、剧烈震屏或导致文本行跳动的动画。
 2. **IME-Native Ergonomics（原生级中文输入法人体工学）**：
    - 中文打字时，用户的视觉焦点高度集中在「当前待输入汉字」与「系统输入法候选词框」之间。通过透明 `1x1px` `textarea` 实时锚定当前字符左下角坐标，使系统 IME 候选框始终贴合当前字下方 `4px` 处弹出，实现**零视线跨度**。
 3. **English UI, Bilingual Typography（纯英文界面，中英双语极致排版）**：
@@ -141,13 +141,13 @@ Type Orbit 默认采用 **Dark Theme（深空轨道暗色主题）** 以降低�
 页面分为上下两部分：
 1. **顶部快捷概览条（Today's Orbit Strip）**：
    - 左侧：**Daily Goal** 进度条（如 `Daily Goal: 4.2 / 5.0 mins`）与 **3 项 Daily Quests** 迷你勾选卡。
-   - 右侧：**Recommended Next Practice** 智能推荐卡片（根据本地规则生成，例如：`Accuracy was 91% in your last session - Try a Perfect Run` + `[ Start Recommended ]` 按钮）。
-2. **中部四张核心游戏模式卡片（2x2 Grid on Desktop/Tablet）**：
-   - **ClassicCard**: *"Focus on accuracy, speed and rhythm."* - 快捷切换 `Time (15s/30s/60s/120s)` / `Passage` / `Custom` / `Focus`，显示当前语言下的 Personal Best (`84 WPM` / `142 CPM`)。
-   - **RaceCard**: *"Race against your personal best."* - 快捷选择对手类型：`Race My Best (Ghost)` / `Race My Last` / `Target Speed`。
-   - **ChallengeCard**: *"Complete missions and push your limits."* - 快捷选择子模式：`Perfect Run` / `Survival` / `Combo Rush` / `Daily Quest`。
-   - **ChaseCard**: *"Type fast. Close the gap. Catch the thief."* - 快捷选择难度：`Easy` / `Normal` / `Hard` / `Expert` 及最高追缉得分。
-   - 每张卡片底部均配有醒目的语言切换器（`[ EN ] / [ 简体中文 ]`）、难度选择与 **`[ Play Now ]`** 主按钮。
+   - 右侧：**Recommended Next Practice** 智能推荐卡片（根据本地规则生成，例如：`Accuracy was below 94% - Slow down in Focus Mode` + `[ Start Recommended ]` 按钮）。
+2. **中部四张 Classic 练习卡片（2x2 Grid on Desktop/Tablet）**：
+   - **Passage Card**: Classic 全文练习，显示当前语言下的 Personal Best（`WPM` / `CPM`），点击 `Start Passage` 立即开始。
+   - **Time Card**: 限时冲刺练习，卡片内直接平铺 `15s` / `30s` / `60s` / `120s` 时长切换按钮与 Time 模式最佳成绩，点击 `Start <N>s Sprint` 立即开始。
+   - **Focus Card**: 极简无干扰专注模式，展示已完成的 Focus 次数，隐藏实时速度栏与底部进度条，点击 `Enter Focus Mode` 进入。
+   - **Custom Card**: 自定义文本练习，展示当前已导入的自定义文章数量，点击 `Import Custom Text` 直达 `/library?tab=import`。
+   - 页面顶部提供全局语言切换器（`[ English (WPM) ] / [ Chinese (CPM) ]`），切换后四张卡片的统计指标与跳转参数同步更新。
 
 ---
 
@@ -176,83 +176,34 @@ Type Orbit 默认采用 **Dark Theme（深空轨道暗色主题）** 以降低�
 
 ---
 
-### 6.3 Race Mode 界面 (`/play/race`)
+### 6.3 Results 成绩结算页面 (`/results/:sessionId`)
 
-在打字视口正上方增加高度 `110px` 的 **Dual-Lane Telemetry Track（双车道竞速轨道）**：
-
-```text
-+--------------------------------------------------------------------------------------------------+
-|  YOU (Player 1)   [====================(Car:Cyan)>                           ]  76 WPM  (+1.8s)  |
-|  GHOST (Best)     [=================(Car:Ghost)>                             ]  71 WPM           |
-+--------------------------------------------------------------------------------------------------+
-```
-
-- **车道 1（玩家赛车）**：青色高亮赛车图标，随玩家实际正确输入进度百分比平滑右移。
-- **车道 2（对手 Ghost 赛车）**：半透明紫/银色幽灵赛车，根据历史 `GhostReplay` 时间序列插值平滑移动（若无历史 Ghost，则显示 `TARGET (50 WPM)` 匀速领航车）。
-- **右侧实时遥测差值**：实时显示领先或落后秒数/字数（领先为绿色 `+1.8s Ahead`，落后为琥珀色 `-0.9s Behind`）。
-
----
-
-### 6.4 Challenge Mode 界面 (`/play/challenge`)
-
-根据所选挑战子模式，在打字视口上方展示对应的专属挑战 HUD：
-1. **Perfect Run HUD**：
-   - 显示金色护盾徽章 `PERFECT SHIELD ACTIVE (0 Mistakes)`；一旦出现首次错误，护盾平滑碎裂并切换为银色 `EXCELLENT TIER (1/2 Mistakes Allowed)`，鼓励用户继续完成文章。
-2. **Survival HUD**：
-   - 醒目的动态生命倒计时能量条（`00:18.4 / 00:45.0 Max`）。每次正确输入一词/汉字，能量条右侧弹出绿色微光 `+0.5s`；当剩余时间 `< 5 秒` 时，能量条边框呈柔和琥珀色呼吸闪烁。
-3. **Combo Rush HUD**：
-   - 展示连击进度环与当前倍率档位（`x1.0` -> `x1.5` -> `x2.0` -> `x3.0` -> `x4.0 MAX`）以及实时跳动的 `CHALLENGE SCORE`。
-
----
-
-### 6.5 Chase Mode 警察追逐界面 (`/play/chase`)
-
-在打字视口上方展示高度 `130px` 的 **2D 横向追逐视口（2D Side-Scrolling Pursuit Banner）**：
-
-```text
-+--------------------------------------------------------------------------------------------------+
-|  [TIME LEFT: 00:54]          <<< GAP: 24.5 m (Closing In!) >>>            [SUPER BOOST x1.15!]   |
-|  ------- [Police Car (Red/Blue Lights)] --------------------> [Thief Car ( Amber )] ------------ |
-|  =============================================================================================== |
-+--------------------------------------------------------------------------------------------------+
-```
-
-- **视觉表达**：
-  - 道路分隔线随当前速度向后平滑滚动（支持 `Reduce Motion` 下静态展示进度条）。
-  - 警车（左侧）与小偷车（右侧）之间的水平间距根据 `Remaining Gap(t) / Initial Gap` 动态缩放。
-  - 当 `Remaining Gap` 缩小时，顶部浮现非干扰式激励微提示（`You're closing in!` / `Almost caught!`）；当连击达到 `Speed Boost` 或 `Super Boost` 时，警车尾部出现柔和的蓝色气流光效。
-  - 追上瞬间（`Gap == 0m`），警车并排截停小偷车，展示 `Thief Caught!` 胜利横幅并进入结算页。
-
----
-
-### 6.6 Results 成绩结算页面 (`/results/:sessionId`)
-
-练习或游戏结束时，平滑过渡至结构化的结算仪表盘：
+练习结束时，平滑过渡至结构化的结算仪表盘：
 
 1. **顶部英雄指标区（Hero Banner）**：
+   - 展示 `Classic • <PracticeType> • <PassageTitle>` 标签。
    - 若打破同条件历史纪录，顶部展示金色徽章 **`New Personal Best! (+8 WPM faster than your previous best)`**。
-   - 游戏模式额外展示胜负结果（如 **`Thief Caught in 42.3s!`** 或 **`You beat your Ghost by 2.4s!`**）。
-   - 核心大字号指标卡：**`78 WPM`（或 `145 CPM`）**、**`98.6% Accuracy`**、**`94% Consistency`**、**`Game Score: 2,450`**。
-   - 次级统计网格：`Raw Speed`、`Duration`、`Errors (First-attempt)`、`Corrections (Backspaces)`、`Best Peak Speed`。
+   - 核心大字号指标卡：**`78 WPM`（或 `145 CPM`）**、**`98.6% Accuracy`**、**`94% Consistency`**。
+   - 次级统计网格：`Raw Speed`、`Duration`、`Errors (First-attempt)`、`Corrections (Backspaces)`。
 2. **当前归属玩家与快速改名栏（Auto-Saved Leaderboard Banner）**：
-   - 显示：`Saved to Local Leaderboard as [ Player 1 ]` + **`[ Switch Player / Edit Name ]`** 按钮（点击可立即将本局成绩改归到其他家庭成员名下）。
+   - 显示：`Auto-saved to Local History & Leaderboard as [ Player 1 ]` + **`[ Switch Player / Edit Name ]`** 按钮（点击可立即将本局成绩改归到其他家庭成员名下）。
 3. **中部双轴折线图（Speed & Error Timeline Chart）**：
-   - X 轴为练习时间（秒），左 Y 轴为每个时间窗口的 `Net Speed`（实线）与 `Raw Speed`（虚线），并在发生错误的时刻以红色圆点标注在时间轴上（鼠标悬停显示当时打错的字符如 `Expected: 佳 / Typed: 家`）。
+   - X 轴为练习时间（秒），左 Y 轴为每个时间窗口的 `Net Speed`（实线）与 `Raw Speed`（虚线），并在发生错误的时刻以红色圆点标注在时间轴上。
 4. **底部行动栏（Action Bar）**：
-   - **`[ Try Again (Tab / Enter) ]`**（默认主焦点按钮）
-   - `[ Next Passage ]` / `[ Next Challenge ]`
-   - `[ Choose Another Opponent ]`（Race 模式专属）
+   - **`[ Try Again ]`**（保留原练习类型与时长参数）
+   - `[ Next Passage ]`
+   - `[ View Leaderboard ]`
    - `[ Back to Play ]`
 
 ---
 
-### 6.7 Library 内容库与纯文本导入界面 (`/library`)
+### 6.4 Library 内容库与纯文本导入界面 (`/library`)
 
-采用二级标签页导航：`Explore Library (200-300 Passages)` | `My Library` | `Favourites` | `Continue Reading` | `+ Import Text`。
+采用二级标签页导航：`Explore Library (240 Passages)` | `My Library` | `Favourites` | `Continue Reading` | `+ Import Text`。
 
 1. **Explore Library 筛选与卡片网格**：
    - 顶部工具栏：搜索框（Search title, content, author, source）+ 语言切换（`All` / `English` / `Chinese`）+ 8 大分类下拉框 + 难度筛选（`Easy` - `Expert`）+ 时长筛选（`Quick 15-30s` / `Short 1-2m` / `Medium 3-5m` / `Long 5-10m`）。
-   - 文章卡片清楚展示：`Title`、`Language Badge`、`Category`、`Difficulty`、`Character Count`、`Est. Duration`、`Author & Authoritative Source`（如 *Project Gutenberg / Arthur Conan Doyle* 或 *MDN Web Docs*）、前两行正文预览、收藏星标按钮、`[ Preview ]` 与 **`[ Start Typing ]`**（点击可选择进入 Classic / Race / Challenge / Chase 任一模式）。
+   - 文章卡片清楚展示：`Title`、`Language Badge`、`Category`、`Difficulty`、`Character Count`、`Est. Duration`、`Author & Authoritative Source`（如 *Project Gutenberg / Arthur Conan Doyle* 或 *MDN Web Docs*）、前两行正文预览、收藏星标按钮、`[ Preview ]` 与 **`[ Start Typing ]`**（直接进入 Classic Passage 练习）。
 2. **Import Text 纯文本导入与双栏对照清理向导**：
    - **Step 1 (Input)**：提供拖拽上传区（明确标注：`Supported formats: .txt, .md, .markdown (Max 2MB)`）与大尺寸剪贴板粘贴文本框。若拖入 `.pdf` 或 `.docx`，显示醒目的琥珀色横幅：**`This file format is not supported. Please upload a .txt or .md file, or copy and paste the text directly.`**
    - **Step 2 (Clean & Preview)**：左侧为清洗选项复选框（`Remove Extra Spaces`, `Fix Line Breaks`, `Strip Markdown Formatting`, `Normalise Punctuation`, `Trim Empty Lines`）及长文自动分段开关（`Split into ~2-minute Practice Sessions`）；右侧实时展示清洗并分段后的正文预览（用户可直接手动编辑微调）。

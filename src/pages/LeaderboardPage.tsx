@@ -6,13 +6,20 @@ import {
   deleteLeaderboardEntry,
   getAllLeaderboardEntries,
 } from '@/storage/db';
-import type { GameMode, LanguageCode, LeaderboardEntry, RankingCategory } from '@/types/schema';
+import type { ClassicPracticeType, LanguageCode, LeaderboardEntry, RankingCategory } from '@/types/schema';
+
+function formatPracticeTypeLabel(entry: LeaderboardEntry): string {
+  if (entry.practiceType === 'time' && entry.targetDurationSeconds) {
+    return `Time (${entry.targetDurationSeconds}s)`;
+  }
+  return entry.practiceType;
+}
 
 export function LeaderboardPage(): React.JSX.Element {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [lang, setLang] = useState<LanguageCode>('en');
   const [category, setCategory] = useState<RankingCategory>('best-speed');
-  const [modeFilter, setModeFilter] = useState<'all' | GameMode>('all');
+  const [typeFilter, setTypeFilter] = useState<'all' | ClassicPracticeType>('all');
   const [playerFilter, setPlayerFilter] = useState<string>('all');
 
   const refresh = async (): Promise<void> => {
@@ -28,17 +35,16 @@ export function LeaderboardPage(): React.JSX.Element {
   const ranked = useMemo(() => {
     const filtered = entries.filter((e) => {
       if (e.language !== lang) return false;
-      if (modeFilter !== 'all' && e.gameMode !== modeFilter) return false;
+      if (typeFilter !== 'all' && e.practiceType !== typeFilter) return false;
       if (playerFilter !== 'all' && e.playerName !== playerFilter) return false;
       if (category === 'highest-accuracy' && e.duration < 5) return false;
       return true;
     });
     return [...filtered].sort((a, b) => {
       if (category === 'highest-accuracy') return b.accuracy - a.accuracy || b.speed - a.speed;
-      if (category === 'best-game-score') return b.score - a.score || b.accuracy - a.accuracy;
       return b.speed - a.speed || b.accuracy - a.accuracy;
     });
-  }, [category, entries, lang, modeFilter, playerFilter]);
+  }, [category, entries, lang, playerFilter, typeFilter]);
 
   const handleClear = async (): Promise<void> => {
     if (!window.confirm('Clear all local leaderboard entries?')) return;
@@ -52,7 +58,7 @@ export function LeaderboardPage(): React.JSX.Element {
         <div>
           <h1 className="text-2xl font-bold">Local Leaderboard</h1>
           <p className="text-sm text-[var(--text-secondary)]">
-            Private rankings stored in this browser. English WPM and Chinese CPM are ranked separately.
+            Private Classic rankings stored in this browser. English WPM and Chinese CPM are ranked separately.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -88,7 +94,6 @@ export function LeaderboardPage(): React.JSX.Element {
           {([
             ['best-speed', 'Best Speed'],
             ['highest-accuracy', 'Highest Accuracy'],
-            ['best-game-score', 'Best Game Score'],
             ['personal-records', 'Personal Records'],
           ] as const).map(([key, label]) => (
             <button
@@ -105,16 +110,17 @@ export function LeaderboardPage(): React.JSX.Element {
         </div>
 
         <select
-          aria-label="Filter by mode"
-          value={modeFilter}
-          onChange={(e) => setModeFilter(e.target.value as 'all' | GameMode)}
+          aria-label="Filter by practice type"
+          data-testid="lb-type-filter"
+          value={typeFilter}
+          onChange={(e) => setTypeFilter(e.target.value as 'all' | ClassicPracticeType)}
           className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs"
         >
-          <option value="all">All Modes</option>
-          <option value="classic">Classic</option>
-          <option value="race">Race</option>
-          <option value="challenge">Challenge</option>
-          <option value="chase">Chase</option>
+          <option value="all">All Practice Types</option>
+          <option value="passage">Passage</option>
+          <option value="time">Time</option>
+          <option value="focus">Focus</option>
+          <option value="custom">Custom</option>
         </select>
 
         <select
@@ -134,9 +140,9 @@ export function LeaderboardPage(): React.JSX.Element {
             <tr>
               <th className="px-4 py-3">Rank</th>
               <th className="px-4 py-3">Player</th>
-              <th className="px-4 py-3">{category === 'best-game-score' ? 'Score' : lang === 'en' ? 'WPM' : 'CPM'}</th>
+              <th className="px-4 py-3">{lang === 'en' ? 'WPM' : 'CPM'}</th>
               <th className="px-4 py-3">Accuracy</th>
-              <th className="px-4 py-3">Mode</th>
+              <th className="px-4 py-3">Type</th>
               <th className="px-4 py-3">Passage</th>
               <th className="px-4 py-3 text-right">Actions</th>
             </tr>
@@ -156,12 +162,10 @@ export function LeaderboardPage(): React.JSX.Element {
                   </td>
                   <td className="px-4 py-3 font-medium">{entry.playerName}</td>
                   <td className="px-4 py-3 font-bold tabular-nums text-[var(--accent-primary)]">
-                    {category === 'best-game-score'
-                      ? entry.score.toLocaleString()
-                      : `${entry.speed} ${lang === 'en' ? 'WPM' : 'CPM'}`}
+                    {`${entry.speed} ${lang === 'en' ? 'WPM' : 'CPM'}`}
                   </td>
                   <td className="px-4 py-3 tabular-nums">{entry.accuracy}%</td>
-                  <td className="px-4 py-3 capitalize text-xs">{entry.gameMode}</td>
+                  <td className="px-4 py-3 capitalize text-xs">{formatPracticeTypeLabel(entry)}</td>
                   <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{entry.passageTitle}</td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-2">

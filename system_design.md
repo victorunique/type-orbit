@@ -36,9 +36,9 @@ Type Orbit 采用**纯前端、零后端、本地优先（Local-First）**的架
 | **构建工具** | Vite 6 + `vite-plugin-pwa` | 极速构建、按语言/分类代码分片（Code Splitting）、Service Worker 离线缓存 |
 | **样式与组件** | Tailwind CSS v4 + shadcn/ui (Radix Primitives) | 基于语义化 CSS 变量实现 Dark / Light / System 主题与高无障碍可访问性（A11y） |
 | **状态管理** | Zustand (全局轻量状态) + 纯状态机 Reducer | UI 偏好与导航状态使用 Zustand；高频打字帧状态使用无锁纯 Reducer + 订阅通知 |
-| **动画与图表** | CSS Transitions + `requestAnimationFrame` + 轻量 SVG 折线图 | 赛车与追逐画布使用独立 `rAF` 渲染层，绝不触发正文 DOM 树重排或整段重渲染 |
-| **本地存储** | IndexedDB (`idb` 轻量封装) + `localStorage` | `localStorage` 存轻量偏好；`IndexedDB` 存文章库、历史记录、排行榜、成就与 Ghost 轨迹 |
-| **音效引擎** | Web Audio API (合成/预加载轻量音效缓冲) | 零延迟音频反馈，默认关闭逐键音，仅在里程碑/破纪录/追逐结果触发轻量音效 |
+| **动画与图表** | CSS Transitions + 轻量 SVG 折线图 | 专注流畅打字与轻量可视化，绝不触发正文 DOM 树重排或整段重渲染 |
+| **本地存储** | IndexedDB (`idb` 轻量封装) + `localStorage` | `localStorage` 存轻量偏好；`IndexedDB` 存文章库、历史记录、排行榜、成就与每日任务 |
+| **音效引擎** | Web Audio API (合成/预加载轻量音效缓冲) | 零延迟音频反馈，默认关闭逐键音，仅在里程碑/破纪录/错误提示触发轻量音效 |
 | **质量门禁** | ESLint 9 + Prettier + Vitest + StrykerJS + Playwright | 自动化校验圈复杂度、函数长度、覆盖率 (>=90%)、变异得分 (>=85%) 与真实浏览器 E2E |
 
 ---
@@ -51,13 +51,11 @@ flowchart TD
         Nav["AppShell & TopBar"]
         Pages["Pages: Play / Library / Leaderboard / Progress / Settings"]
         TypingView["In-place Typing Viewport & Caret Follower"]
-        GameCanvas["2D Track & Chase Canvas (rAF isolated)"]
-        DevSandbox["Isolated Module Test Sandbox (/__dev__/sandbox)"]
+        DevSandbox["Isolated Module Test Sandbox (/dev-sandbox)"]
     end
 
     subgraph Application["2. Application Layer (Controllers & Use Cases)"]
-        SessionCtrl["PracticeSessionController"]
-        GameCtrl["GameModeController (Classic / Race / Challenge / Chase)"]
+        SessionCtrl["PracticeSessionController (Classic: Passage / Time / Focus / Custom)"]
         LibMgr["LibraryManager & ContentLoader"]
         RankMgr["Leaderboard & PersonalRecordManager"]
         ProgMgr["Progress, DailyQuest & AchievementManager"]
@@ -68,7 +66,7 @@ flowchart TD
         Matcher["TextMatcher & IME Prefix Truncation Engine"]
         Scorer["ScoringEngine (WPM / Mixed CPM / Accuracy / Consistency)"]
         Timer["MonotonicTimerCalc"]
-        Rules["GameRulesEngine (Ghost / Perfect / Survival / Combo / Chase)"]
+        Quests["DailyQuestsEngine (Deterministic Classic Daily Quests)"]
         TextProc["TextCleaner, MarkdownStripper & PassageSegmenter"]
     end
 
@@ -230,40 +228,15 @@ stateDiagram-v2
 
 ---
 
-### 4.4 游戏模式规则引擎 (`src/engine/games/`)
+### 4.4 Classic 练习模式与每日任务引擎 (`src/features/practice/` & `src/engine/quests/`)
 
-四个游戏模式共享 `TypingEngine` 输出的 `MatchStepResult` 和 `ScoringSnapshot`，各自通过纯函数计算游戏状态快照：
+Type Orbit 聚焦纯粹的 **Classic 经典练习模式**，所有练习均复用 `TypingEngine` 输出的 `MatchStepResult` 与 `ScoringSnapshot`：
 
-#### 1. Classic Mode (`src/engine/games/classic.ts`)
-- **Time 子模式（15s / 30s / 60s / 120s）**：支持跨文章自动接续（Auto-continue）。当用户在剩余时间 $> 0$ 时打完当前文章最后一个字符，控制器立即从同一 `Language + Category + Difficulty` 池中预取下一篇未读文章追加至文本流，并将完成的文章 ID 追加到 `completedPassageIds` 数组。
-- **Passage / Custom / Focus 子模式**：打完当前文章（或分段）即完成会话。
-
-#### 2. Race Mode (`src/engine/games/race.ts`)
-- **Ghost 轨迹采样与插值**：
-  - 每次有效练习每秒（及完成瞬间）采样 `{ elapsedMs: number, progressRatio: number, correctUnits: number }` 存入 `GhostReplay.progressSamples`。
-  - 比赛进行到时刻 $t$ 时，对 `progressSamples` 进行线性插值（Linear Interpolation），得出 Ghost 当前精确位置比例 `ghostProgressRatio(t)`，保证 Ghost 赛车平滑还原历史真实变速过程。
-  - 若当前文章无匹配的 `GhostReplay`（校验 `passageId` + `passageHash` + `errorPolicy`），自动降级为 `Target Speed` 对手（默认英文 `50 WPM` / 中文 `125 CPM`，用户可调）。
-
-#### 3. Challenge Mode (`src/engine/games/challenge.ts`)
-- **Perfect Run**：实时追踪 `errorCount` 与 `accuracy`。完成时判定：`errorCount === 0` 为 `Perfect`（奖励 1000 分）；`accuracy >= 98 && errorCount <= 2` 为 `Excellent`（奖励 600 分）；其余完成为 `Completed`（奖励 300 分）。
-- **Survival**：初始 `remainingMs = 20000`，上限 `45000`，总局时长上限 `300000`。每新增 $\Delta U$ 正确进度，增加时间：
-  $$\Delta T_{\text{ms}} = \Delta U \times 1200 \times 0.90^{\lfloor \text{elapsedSeconds} / 30 \rfloor}$$
-- **Combo Rush**：维护 `currentCombo` 与 `bestCombo`。连击档位：`0-9 -> 1.0x`, `10-24 -> 1.5x`, `25-49 -> 2.0x`, `50-99 -> 3.0x`, `>=100 -> 4.0x`。
-- **Daily Quest**：使用确定性哈希函数 ` generateDailyQuests(localDateString: string)` 生成当日 3 项固定任务（1 项英文/通用时长任务、1 项中文/高准确率任务、1 项零失误/游戏模式任务）。
-- **Challenge Score 公式**：
-  $$\text{ChallengeScore} = \text{round}\left((U \times 100 + \text{ComboBonus}) \times \left(\frac{\text{Accuracy}}{100}\right)^2 + \text{CompletionBonus} + \text{RemainingSeconds} \times 15\right)$$
-
-#### 4. Chase Mode (`src/engine/games/chase.ts`)
-- **虚拟距离单位（Virtual Meters, `m`）**：
-  - 基础推进：$\Delta D_{\text{base}} = \Delta U \times 5.0\text{ m}$（即英文每正确字符 `1.0 m`，中文每有效汉字当量 `2.0 m`）。
-  - 实际推进：$\Delta D_{\text{police}} = \Delta D_{\text{base}} \times \text{BoostFactor}$。
-- **定量难度参数表**：
-  - `Easy`: $V_{\text{thief}} = 2.5\text{ m/s}$ (`150 m/min`), $D_{\text{gap},0} = 40\text{ m}$, $T_{\text{max}} = 90\text{ s}$, `MaxBoost = 1.20`, `DiffMult = 1.0`
-  - `Normal`: $V_{\text{thief}} = 4.167\text{ m/s}$ (`250 m/min`), $D_{\text{gap},0} = 60\text{ m}$, $T_{\text{max}} = 90\text{ s}$, `MaxBoost = 1.15`, `DiffMult = 1.25`
-  - `Hard`: $V_{\text{thief}} = 5.833\text{ m/s}$ (`350 m/min`), $D_{\text{gap},0} = 75\text{ m}$, $T_{\text{max}} = 75\text{ s}$, `MaxBoost = 1.12`, `DiffMult = 1.5`
-  - `Expert`: $V_{\text{thief}} = 7.5\text{ m/s}$ (`450 m/min`), $D_{\text{gap},0} = 90\text{ m}$, $T_{\text{max}} = 60\text{ s}$, `MaxBoost = 1.10`, `DiffMult = 2.0`
-- **Chase Game Score 公式**：
-  $$\text{ChaseScore} = \text{round}\left(\left(D_{\text{police}} \times 5 + (\text{isCaught} ? 1000 + T_{\text{rem}} \times 20 : 0) + \text{BestCombo} \times 5\right) \times \text{DiffMult}\right)$$
+1. **Passage（文章练习）**：完整输入一篇内置语料或自定义文章，结束后记录完整速度曲线、错误时间线与个人纪录。
+2. **Time（限时冲刺：15s / 30s / 60s / 120s）**：支持跨文章自动接续（Auto-continue）。当用户在剩余时间 $> 0$ 时打完当前文章最后一个字符，控制器立即从同一语言池中预取下一篇未读文章继续计时，并将完成的文章 ID 追加到 `completedPassageIds` 数组。
+3. **Focus（专注模式）**：隐藏顶部实时指标栏与底部进度条，减少数字干扰，打完文章后统一展示完整分析结果。
+4. **Custom（自定义文本）**：直达导入流程，支持粘贴文本或上传 `.txt` / `.md` 文件并自动进行清洗与长文分段。
+5. **Daily Quests (`src/engine/quests/dailyQuests.ts`)**：使用确定性哈希函数 `generateDailyQuests(localDateString: string)` 生成当日 3 项 Classic 每日任务（英文时长任务、中文准确率任务、完成 1 次 `98%+` 高准确率 Classic 练习）。
 
 ---
 
@@ -300,10 +273,8 @@ stateDiagram-v2
 | `custom_passages` | `id` | `by_language` (`language`), `by_category` (`category`), `by_updated` (`updatedAt`) | 用户导入保存的自定义文章 (`Passage`) |
 | `passage_user_states` | `passageId` | `by_favourite` (`isFavourite`), `by_last_practised` (`lastPractisedAt`) | 内置与自定义文章的收藏状态与最近练习时间 (`PassageUserState`) |
 | `reading_progress` | `passageId` | `by_last_practised` (`lastPractisedAt`) | 长文章分段阅读进度 (`ReadingProgress`) |
-| `practice_sessions` | `id` | `by_started_at` (`startedAt`), `by_language_mode` (`[language, gameMode]`), `by_passage` (`passageId`), `by_player` (`playerName`) | 每次练习的完整记录，含速度与错误时间序列 (`PracticeSession`) |
-| `game_results` | `id` | `by_session` (`sessionId`), `by_mode_score` (`[gameMode, gameScore]`) | 游戏模式专属结算数据 (`GameResult`) |
-| `leaderboard_entries` | `id` | `by_session` (`sessionId`, unique), `by_filter` (`[language, gameMode, rankingCategory]`), `by_player` (`playerName`) | 自动上榜与多人昵称关联的本地排行榜条目 (`LeaderboardEntry`) |
-| `ghost_replays` | `id` | `by_passage_hash` (`[passageId, passageHash, errorPolicy]`), `by_session` (`sessionId`) | 用于 Race 模式的最佳与最近一次 Ghost 采样轨迹 (`GhostReplay`) |
+| `practice_sessions` | `id` | `by_started_at` (`startedAt`), `by_passage` (`passageId`), `by_player` (`playerName`) | 每次 Classic 练习的完整记录，含速度与错误时间序列 (`PracticeSession`) |
+| `leaderboard_entries` | `id` | `by_session` (`sessionId`, unique), `by_player` (`playerName`) | 自动上榜与多人昵称关联的本地排行榜条目 (`LeaderboardEntry`) |
 | `daily_progress` | `date` (`YYYY-MM-DD`) | - | 每日有效练习时长、Streak 计数及 3 项 Daily Quests 状态 (`DailyProgress`) |
 | `achievements` | `achievementId` | `by_unlocked_at` (`unlockedAt`) | 成就解锁记录与当前进度 (`Achievement`) |
 
@@ -331,7 +302,7 @@ export interface PracticeSession {
   readonly completedPassageIds: readonly string[];
   readonly passageVersion: number;
   readonly language: LanguageCode;
-  readonly gameMode: 'classic' | 'race' | 'challenge' | 'chase';
+  readonly gameMode: 'classic';
   readonly practiceType: string;
   readonly difficulty: 'easy' | 'normal' | 'hard' | 'expert';
   readonly errorPolicy: ErrorPolicy;
@@ -358,7 +329,7 @@ export interface PracticeSession {
 
 ### 5.4 自动上榜与幂等切换玩家昵称事务（PRD 13.5 / 14.2 / 18.3）
 - 当一次练习完成（`completed === true`）时，`SessionCompletionService` 在单个 IndexedDB 读写事务中：
-  1. 写入 `practice_sessions`（若为游戏模式则同时写入 `game_results`）。
+  1. 写入 `practice_sessions`。
   2. 以当前 `UserSettings.activePlayerName` 自动创建或更新对应的 `leaderboard_entries`（通过 `sessionId` 唯一索引防止重复生成多条记录）。
   3. 更新 `daily_progress`（累加有效 `practiceSeconds`、判断 `Daily Goal` 与 `Daily Quests` 是否达成、更新 `streakCount`）。
   4. 评估并解锁符合条件的 `achievements`。
@@ -385,27 +356,17 @@ type-orbit/
 │   ├── pages/                   # 五大一级页面 + Results 结算页 + DevSandbox 独立测试页
 │   ├── components/
 │   │   ├── layout/              # TopNavbar, PlayerSwitcher, FocusModeHeader, MobileNotice
-│   │   ├── typing/              # InPlaceTextViewport, FloatingImeTextarea, ErrorBadge, LiveMetricsBar
-│   │   ├── game/                # RaceTrackCanvas, ChaseRoadCanvas, ComboMeter, SurvivalTimerBar
-│   │   ├── charts/              # SpeedLineChart, CalendarHeatmap, TrendChart
-│   │   └── ui/                  # 基础设计系统原子组件 (Button, Card, Dialog, Select, Tabs, Toast)
+│   │   ├── typing/              # InPlaceTypingViewport, LiveMetricsBar, PracticeHeaderBar
+│   │   └── charts/              # SpeedErrorChart, ActivityHeatmap
 │   ├── engine/                  # 100% 纯 TypeScript 核心引擎 (无 React/DOM 依赖)
-│   │   ├── input/               # 按键过滤、IME 状态判定纯函数 + CLI
 │   │   ├── typing/              # TypingStateMachine 状态机 + CLI
 │   │   ├── matcher/             # TextMatcher, Unicode 分词, 前缀截断容错 + CLI
 │   │   ├── scoring/             # WPM, 混排 CPM, Accuracy, Consistency 计算器 + CLI
 │   │   ├── timing/              # 单调时钟累加与失焦暂停计算器 + CLI
-│   │   └── games/               # Classic, Race Ghost 插值, Challenge 积分, Chase 追逐物理模型 + CLI
+│   │   └── quests/              # Classic Daily Quests 确定性生成器 + CLI
 │   ├── features/                # 各业务域控制器与视图容器
-│   │   ├── classic/
-│   │   ├── race/
-│   │   ├── challenge/
-│   │   ├── chase/
-│   │   ├── library/             # 语料检索、TXT/MD 导入清理、长文分段器
-│   │   ├── leaderboard/
-│   │   ├── progress/
-│   │   ├── achievements/
-│   │   └── settings/
+│   │   ├── practice/            # Classic 路由解析与练习记录构建
+│   │   └── library/             # 语料检索、TXT/MD 导入清理、长文分段器
 │   ├── content/
 │   │   ├── english/
 │   │   ├── chinese/
@@ -428,15 +389,13 @@ type-orbit/
 
 ### 6.1 模块独立手动调用规范（Standalone Invocation）
 1. **核心引擎模块 CLI 调用**：
-   - `src/engine/` 下的每个子模块（`matcher`, `scoring`, `typing`, `games`, `library/segmenter`）均提供 `cli.ts`，支持通过 `npx tsx src/engine/<module>/cli.ts --help` 查看完整参数说明并直接传入 JSON / 命令行参数运行验证。
+   - `src/engine/` 下的核心子模块（`matcher`, `scoring`, `quests`, `features/library`）均提供 `cli.ts`，支持通过 `npx tsx src/engine/<module>/cli.ts --help` 查看完整参数说明并直接传入命令行参数运行验证。
    - 示例：
      `npx tsx src/engine/scoring/cli.ts --lang zh --cjk 120 --alnum 15 --errors 2 --attempts 137 --duration-sec 60`
      输出标准化的 JSON 计算结果：`{ "cpm": 123, "accuracy": 98.5, "standardUnits": 49.2 }`。
 2. **前端特性独立沙盒 UI（Isolated Manual Test UI）**：
-   - 提供开发调试路由 `/#/dev-sandbox`，支持在隔离环境中单独挂载并测试：
+   - 提供开发调试路由 `/dev-sandbox`，支持在隔离环境中单独挂载并测试：
      - `Typing Viewport & IME Follower Sandbox`（实时显示隐藏 `textarea` 坐标框与 IME 事件日志）
-     - `Race & Chase Canvas Physics Sandbox`（手动拖动滑块测试不同 WPM/CPM 和 Boost 下的车辆动画帧率）
-     - `Import & Segmentation Sandbox`（测试 `.txt` / `.md` 清理与长文断句切分效果）
 
 ---
 
@@ -446,7 +405,6 @@ type-orbit/
 - **输入响应预算（Input Latency Budget）**：单次 `input` 或 `compositionend` 事件的纯状态机计算耗时必须 **`< 1.5 ms`**。
 - **DOM 渲染优化**：
   - 打字主视图采用**虚拟窗口化行渲染（Windowed Line Rendering）**：无论文章多长，DOM 中仅渲染当前行、前 1 行和后 3 行（共 5 行可见区域），使用 `React.memo` 按字符槽位状态精确更新，彻底杜绝打字时整篇数百个字符节点重渲染。
-  - Race 与 Chase 的 2D 动画区域与主文本区通过独立的 React 组件树解耦，动画帧仅更新车辆元素的 CSS `transform: translate3d(...)` 或独立 `<canvas>`，绝不触发主文本区 React Reconciliation。
 
 ### 7.2 离线 PWA 与 Cloudflare Pages 部署
 - 构建产物为 100% 纯静态文件（`dist/`），通过 Cloudflare Pages 托管，配置 `_redirects`（`/* /index.html 200`）支持 SPA 路由。

@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { InPlaceTypingViewport } from '@/components/typing/InPlaceTypingViewport';
-import { ChasePursuitHud } from '@/components/game/GameHuds';
 import { createSessionState, reduceTypingSession } from '@/engine/typing/typingStateMachine';
-import { createInitialChaseState, stepChaseState } from '@/engine/games/chaseRules';
 import type { MatchConfig } from '@/engine/matcher/textMatcher';
 
 const SANDBOX_CFG: MatchConfig = {
@@ -16,7 +14,6 @@ const SANDBOX_CFG: MatchConfig = {
 
 export function DevSandboxPage(): React.JSX.Element {
   const [state, setState] = useState(() => createSessionState('渐入佳境，今天的天气很好。', SANDBOX_CFG));
-  const [chase, setChase] = useState(() => createInitialChaseState('normal'));
   const [eventLog, setEventLog] = useState<string[]>([]);
 
   const pushLog = (msg: string): void => setEventLog((prev) => [msg, ...prev].slice(0, 8));
@@ -26,7 +23,7 @@ export function DevSandboxPage(): React.JSX.Element {
       <div>
         <h1 className="text-2xl font-bold">Isolated Module Test Sandbox</h1>
         <p className="text-sm text-[var(--text-secondary)]">
-          Manual verification harness for the IME coordinate-following viewport and Chase physics HUD.
+          Manual verification harness for the IME coordinate-following viewport and typing state machine.
         </p>
       </div>
 
@@ -80,31 +77,6 @@ export function DevSandboxPage(): React.JSX.Element {
           Status: {state.status} | Cursor: {state.match.cursorIndex} | ErrorBuffer: [{state.match.errorBuffer.join(', ')}]
           <div className="mt-1">{eventLog.join(' | ') || 'No events yet.'}</div>
         </div>
-      </section>
-
-      <section className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="font-bold">2. Chase Physics HUD Sandbox</h2>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                setChase((c) => stepChaseState(c, { deltaStandardUnits: 4, elapsedSeconds: 3, currentCombo: 45 }))
-              }
-              className="rounded-lg bg-[var(--accent-primary)] px-3 py-1 text-xs font-bold text-slate-950"
-            >
-              Simulate +4 U (Super Boost)
-            </button>
-            <button
-              type="button"
-              onClick={() => setChase(createInitialChaseState('normal'))}
-              className="rounded-lg border border-[var(--border-subtle)] px-3 py-1 text-xs"
-            >
-              Reset
-            </button>
-          </div>
-        </div>
-        <ChasePursuitHud chase={chase} remainingTimeSec={60} />
       </section>
     </div>
   );

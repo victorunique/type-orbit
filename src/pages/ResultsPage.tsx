@@ -3,18 +3,22 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Award, RotateCcw, ArrowRight, UserCheck } from 'lucide-react';
 import { useAppStore } from '@/app/useAppStore';
 import { SpeedErrorChart } from '@/components/charts/Charts';
-import { getAllSessions, getGameResultBySessionId, getSessionById } from '@/storage/db';
+import { getAllSessions, getSessionById } from '@/storage/db';
 import { updateSessionPlayerName } from '@/storage/sessionService';
-import type { GameResult, PracticeSession } from '@/types/schema';
+import type { PracticeSession } from '@/types/schema';
 
-function getOutcomeText(session: PracticeSession, gameResult: GameResult): string {
-  if (session.gameMode === 'chase') {
-    return gameResult.outcome === 'win' ? 'Thief Caught!' : 'The Thief Escaped!';
+function buildReplayQuery(session: PracticeSession, includePassage: boolean): string {
+  const params = new URLSearchParams({
+    lang: session.language,
+    type: session.practiceType,
+  });
+  if (session.practiceType === 'time' && session.targetDurationSeconds) {
+    params.set('duration', String(session.targetDurationSeconds));
   }
-  if (session.gameMode === 'race') {
-    return gameResult.outcome === 'win' ? 'You beat your opponent!' : 'Almost there! Try again.';
+  if (includePassage) {
+    params.set('passageId', session.passageId);
   }
-  return `Challenge Result: ${gameResult.outcome.toUpperCase()} (Score: ${gameResult.gameScore.toLocaleString()})`;
+  return `/play/classic?${params.toString()}`;
 }
 
 export function ResultsPage(): React.JSX.Element {
@@ -22,24 +26,18 @@ export function ResultsPage(): React.JSX.Element {
   const navigate = useNavigate();
   const { switchPlayer } = useAppStore();
   const [session, setSession] = useState<PracticeSession | null>(null);
-  const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [previousBest, setPreviousBest] = useState<number | null>(null);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
 
   useEffect(() => {
     if (!sessionId) return;
-    void Promise.all([
-      getSessionById(sessionId),
-      getGameResultBySessionId(sessionId),
-      getAllSessions(),
-    ]).then(([curr, gr, all]) => {
+    void Promise.all([getSessionById(sessionId), getAllSessions()]).then(([curr, all]) => {
       if (!curr) return;
       setSession(curr);
       setNameDraft(curr.playerName);
-      setGameResult(gr ?? null);
       const comparable = all.filter(
-        (s) => s.id !== curr.id && s.language === curr.language && s.gameMode === curr.gameMode && s.errorPolicy === curr.errorPolicy,
+        (s) => s.id !== curr.id && s.language === curr.language && s.practiceType === curr.practiceType && s.errorPolicy === curr.errorPolicy,
       );
       if (comparable.length > 0) {
         const best = Math.max(...comparable.map((s) => (curr.language === 'en' ? s.wpm : s.cpm)));
@@ -60,6 +58,10 @@ export function ResultsPage(): React.JSX.Element {
   const speed = session.language === 'en' ? session.wpm : session.cpm;
   const unit = session.language === 'en' ? 'WPM' : 'CPM';
   const isNewRecord = previousBest !== null && speed > previousBest;
+  const typeLabel =
+    session.practiceType === 'time' && session.targetDurationSeconds
+      ? `time (${session.targetDurationSeconds}s)`
+      : session.practiceType;
 
   const handleSaveName = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
@@ -76,17 +78,12 @@ export function ResultsPage(): React.JSX.Element {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              {session.gameMode} • {session.passageTitle}
+              Classic • {typeLabel} • {session.passageTitle}
             </div>
             {isNewRecord && (
               <div className="mt-1 flex items-center gap-1.5 text-sm font-bold text-[var(--accent-amber)]">
                 <Award className="h-4 w-4" />
                 <span>New Personal Best! (+{speed - (previousBest ?? 0)} {unit} faster than your previous best)</span>
-              </div>
-            )}
-            {gameResult && (
-              <div className="mt-1 text-base font-bold text-[var(--accent-primary)]">
-                {getOutcomeText(session, gameResult)}
               </div>
             )}
           </div>
@@ -153,7 +150,7 @@ export function ResultsPage(): React.JSX.Element {
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <button
           type="button"
-          onClick={() => navigate(`/play/${session.gameMode}?lang=${session.language}&passageId=${session.passageId}`)}
+          onClick={() => navigate(buildReplayQuery(session, true))}
           className="flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-bold text-slate-950"
         >
           <RotateCcw className="h-4 w-4" />
@@ -161,7 +158,7 @@ export function ResultsPage(): React.JSX.Element {
         </button>
         <button
           type="button"
-          onClick={() => navigate(`/play/${session.gameMode}?lang=${session.language}`)}
+          onClick={() => navigate(buildReplayQuery(session, false))}
           className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-2.5 text-sm font-semibold"
         >
           <span>Next Passage</span>

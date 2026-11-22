@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Type Orbit - Private, bilingual typing practice and gaming web application",
+  "description": "Type Orbit - Private, bilingual Classic typing practice web application",
   "scripts": {
     "dev": "vite",
     "build": "npm run corpus:validate && tsc --noEmit && vite build",

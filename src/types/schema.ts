@@ -1,8 +1,6 @@
 export type LanguageCode = 'en' | 'zh';
-export type GameMode = 'classic' | 'race' | 'challenge' | 'chase';
+export type GameMode = 'classic';
 export type ClassicPracticeType = 'time' | 'passage' | 'custom' | 'focus';
-export type RaceOpponentType = 'best' | 'last' | 'target';
-export type ChallengeSubMode = 'perfect-run' | 'survival' | 'combo-rush' | 'daily-quest';
 export type DifficultyLevel = 'easy' | 'normal' | 'hard' | 'expert';
 export type ErrorPolicy = 'correct-before-continue' | 'allow-mistakes';
 export type TokenState = 'untyped' | 'current' | 'correct' | 'incorrect' | 'corrected';
@@ -12,7 +10,7 @@ export type LineHeightOption = 'compact' | 'relaxed' | 'spacious';
 export type TextWidthOption = 'narrow' | 'medium' | 'wide';
 export type CaretStyleOption = 'line' | 'block' | 'underline';
 export type RestartShortcutOption = 'tab' | 'tab-enter';
-export type RankingCategory = 'best-speed' | 'highest-accuracy' | 'best-game-score' | 'personal-records';
+export type RankingCategory = 'best-speed' | 'highest-accuracy' | 'personal-records';
 
 export type PassageCategory =
   | 'Everyday Life'
@@ -114,6 +112,7 @@ export interface PracticeSession {
   readonly wpm: number;
   readonly cpm: number;
   readonly bestSpeed: number;
+  readonly bestCombo?: number;
   readonly consistency: number;
   readonly speedTimeline: readonly SpeedSample[];
   readonly errorTimeline: readonly ErrorEventRecord[];
@@ -121,18 +120,6 @@ export interface PracticeSession {
   readonly startedAt: string;
   readonly finishedAt: string;
   readonly scoringVersion: number;
-}
-
-export interface GameResult {
-  readonly id: string;
-  readonly sessionId: string;
-  readonly gameMode: GameMode;
-  readonly difficulty: DifficultyLevel;
-  readonly outcome: 'win' | 'lose' | 'perfect' | 'excellent' | 'completed';
-  readonly gameScore: number;
-  readonly bestCombo: number;
-  readonly gameDuration: number;
-  readonly gameMetadata: Readonly<Record<string, string | number | boolean>>;
 }
 
 export interface LeaderboardEntry {
@@ -167,7 +154,7 @@ export interface AchievementRecord {
 export interface DailyQuestItem {
   readonly id: string;
   readonly title: string;
-  readonly type: 'duration' | 'accuracy' | 'perfect' | 'game';
+  readonly type: 'duration' | 'accuracy' | 'perfect';
   readonly language: LanguageCode | 'any';
   readonly targetValue: number;
   readonly currentValue: number;
@@ -183,24 +170,6 @@ export interface DailyProgress {
   readonly goalCompleted: boolean;
   readonly streakCount: number;
   readonly quests: readonly DailyQuestItem[];
-}
-
-export interface GhostProgressSample {
-  readonly elapsedMs: number;
-  readonly progressRatio: number;
-  readonly correctUnits: number;
-}
-
-export interface GhostReplay {
-  readonly id: string;
-  readonly sessionId: string;
-  readonly passageId: string;
-  readonly passageHash: string;
-  readonly language: LanguageCode;
-  readonly errorPolicy: ErrorPolicy;
-  readonly duration: number;
-  readonly progressSamples: readonly GhostProgressSample[];
-  readonly createdAt: string;
 }
 
 export interface PunctuationSettings {

@@ -2,13 +2,14 @@
 
 **Find your rhythm. Beat your best.**
 
-Type Orbit is a private, client-side, bilingual (English & Simplified Chinese) typing practice and gaming web application built for Cloudflare Pages. All articles, typing history, personal records, local leaderboards, ghost replays, and preferences are stored locally in the user's browser with zero backend, zero login, and zero third-party tracking.
+Type Orbit is a private, client-side, bilingual (English & Simplified Chinese) Classic typing practice web application built for Cloudflare Pages. All articles, typing history, personal records, local leaderboards, daily quests, and preferences are stored locally in the user's browser with zero backend, zero login, and zero third-party tracking.
 
 ---
 
 ## Project Background
 
-Most typing apps either force online accounts, ignore Chinese IME ergonomics, or turn practice into distracting arcade noise. Type Orbit follows **Typing First, Gaming Second**:
+Most typing apps either force online accounts, ignore Chinese IME ergonomics, or turn practice into distracting arcade noise. Type Orbit focuses on **Pure Classic Typing Excellence**:
+- **Four Classic Practice Styles**: `Passage` (full-text accuracy & rhythm), `Time` (`15s` / `30s` / `60s` / `120s` timed sprints with seamless passage continuation), `Focus` (distraction-free minimal UI), and `Custom` (import your own `.txt` / `.md` or pasted text).
 - **English Interface, Bilingual Content**: Clean English UI with dedicated English (`WPM`) and Simplified Chinese (`CPM`, including mixed alphanumeric equivalent calculation) training.
 - **Input Method Agnostic**: Works identically with Pinyin, Shuangpin, Wubi, or any OS-level Chinese IME by evaluating committed characters and dynamically anchoring a `1x1px` transparent `textarea` to the active character so the system IME candidate window always pops up directly beneath the cursor.
 - **Privacy by Default**: 100% client-side SPA/PWA with `localStorage` + `IndexedDB` persistence and full JSON export/import.
@@ -19,10 +20,10 @@ Most typing apps either force online accounts, ignore Chinese IME ergonomics, or
 
 Type Orbit follows a **Modular Client-Side Clean Architecture (Pure Core + Imperative Shell)** detailed in [system_design.md](./system_design.md) and [ui_ux_design.md](./ui_ux_design.md):
 
-1. **Core Engine (`src/engine/`)**: 100% pure TypeScript modules (`matcher`, `scoring`, `timing`, `typing`, `games`) with explicit input/output contracts, zero React/DOM dependencies, and standalone CLI entry points.
+1. **Core Engine (`src/engine/`)**: 100% pure TypeScript modules (`matcher`, `scoring`, `timing`, `typing`, `quests`) with explicit input/output contracts, zero React/DOM dependencies, and standalone CLI entry points.
 2. **Content Layer (`src/content/`, `public/content/`)**: 240 curated authoritative bilingual passages (120 English, 120 Simplified Chinese across 8 categories) split into `manifest.json` + 16 on-demand static JSON chunks, plus pure-text `.txt` / `.md` import, cleaning, and sentence-boundary segmentation.
-3. **Persistence Layer (`src/storage/`)**: `localStorage` for instant theme/player settings and `IndexedDB` (`type-orbit-db v1`) with 9 object stores (`custom_passages`, `passage_user_states`, `reading_progress`, `practice_sessions`, `game_results`, `leaderboard_entries`, `ghost_replays`, `daily_progress`, `achievements`).
-4. **Presentation Layer (`src/pages/`, `src/components/`)**: React 19 + Tailwind CSS v4 + Zustand with windowed 5-line `InPlaceTypingViewport`, isolated game HUDs (`Race`, `Challenge`, `Chase`), SVG speed/error charts, and an isolated manual test sandbox (`/dev-sandbox`).
+3. **Persistence Layer (`src/storage/`)**: `localStorage` for instant theme/player settings and `IndexedDB` (`type-orbit-db v1`) with 7 object stores (`custom_passages`, `passage_user_states`, `reading_progress`, `practice_sessions`, `leaderboard_entries`, `daily_progress`, `achievements`).
+4. **Presentation Layer (`src/pages/`, `src/components/`)**: React 19 + Tailwind CSS v4 + Zustand with a 4-card Classic Play Hub (`Passage`, `Time`, `Focus`, `Custom`), windowed 5-line `InPlaceTypingViewport`, SVG speed/error charts, and an isolated manual test sandbox (`/dev-sandbox`).
 
 ---
 
@@ -121,8 +122,8 @@ npx tsx src/engine/scoring/cli.ts --lang zh --cjk 115 --alnum 25 --errors 2 --du
 # Text Matcher (Chinese multi-char partial error prefix truncation)
 npx tsx src/engine/matcher/cli.ts --lang zh --target "渐入佳境" --input "渐入家境"
 
-# Chase Game Physics
-npx tsx src/engine/games/cli.ts --difficulty normal --units 15 --seconds 15 --combo 20
+# Daily Quests Generator
+npx tsx src/engine/quests/cli.ts 2026-11-22
 
 # Library Text Cleaner & Segmenter
 npx tsx src/features/library/cli.ts --strip-md --text "# Hello\n\n**Type Orbit** is ready."
@@ -132,4 +133,3 @@ npx tsx src/features/library/cli.ts --strip-md --text "# Hello\n\n**Type Orbit**
 
 Start the dev or preview server and open `/dev-sandbox` to interactively test:
 - The IME coordinate-following `InPlaceTypingViewport` (with visible cyan anchor indicator and live event log)
-- The `ChasePursuitHud` physics simulator

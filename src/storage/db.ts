@@ -2,9 +2,6 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type {
   AchievementRecord,
   DailyProgress,
-  ErrorPolicy,
-  GameResult,
-  GhostReplay,
   LeaderboardEntry,
   Passage,
   PassageUserState,
@@ -33,20 +30,10 @@ interface TypeOrbitDbSchema extends DBSchema {
     value: PracticeSession;
     indexes: { by_started_at: string; by_passage: string; by_player: string };
   };
-  game_results: {
-    key: string;
-    value: GameResult;
-    indexes: { by_session: string };
-  };
   leaderboard_entries: {
     key: string;
     value: LeaderboardEntry;
     indexes: { by_session: string; by_player: string };
-  };
-  ghost_replays: {
-    key: string;
-    value: GhostReplay;
-    indexes: { by_passage: string; by_session: string };
   };
   daily_progress: {
     key: string;
@@ -80,16 +67,9 @@ function createStores(db: IDBPDatabase<TypeOrbitDbSchema>): void {
   sessions.createIndex('by_passage', 'passageId');
   sessions.createIndex('by_player', 'playerName');
 
-  const games = db.createObjectStore('game_results', { keyPath: 'id' });
-  games.createIndex('by_session', 'sessionId');
-
   const lb = db.createObjectStore('leaderboard_entries', { keyPath: 'id' });
   lb.createIndex('by_session', 'sessionId', { unique: true });
   lb.createIndex('by_player', 'playerName');
-
-  const ghosts = db.createObjectStore('ghost_replays', { keyPath: 'id' });
-  ghosts.createIndex('by_passage', 'passageId');
-  ghosts.createIndex('by_session', 'sessionId');
 
   db.createObjectStore('daily_progress', { keyPath: 'date' });
   db.createObjectStore('achievements', { keyPath: 'achievementId' });
@@ -117,16 +97,6 @@ export async function getSessionById(id: string): Promise<PracticeSession | unde
   return db.get('practice_sessions', id);
 }
 
-export async function getAllGameResults(): Promise<GameResult[]> {
-  const db = await getDb();
-  return db.getAll('game_results');
-}
-
-export async function getGameResultBySessionId(sessionId: string): Promise<GameResult | undefined> {
-  const db = await getDb();
-  return db.getFromIndex('game_results', 'by_session', sessionId);
-}
-
 export async function getAllLeaderboardEntries(): Promise<LeaderboardEntry[]> {
   const db = await getDb();
   return db.getAll('leaderboard_entries');
@@ -145,8 +115,6 @@ export async function clearLeaderboard(): Promise<void> {
 export async function clearPracticeHistory(): Promise<void> {
   const db = await getDb();
   await db.clear('practice_sessions');
-  await db.clear('game_results');
-  await db.clear('ghost_replays');
 }
 
 export async function saveCustomPassage(passage: Passage): Promise<void> {
@@ -211,18 +179,6 @@ export async function getAllReadingProgress(): Promise<ReadingProgress[]> {
   return db.getAll('reading_progress');
 }
 
-export async function getGhostReplaysByPassage(
-  passageId: string,
-  passageHash: string,
-  errorPolicy: ErrorPolicy,
-): Promise<GhostReplay[]> {
-  const db = await getDb();
-  const list = await db.getAllFromIndex('ghost_replays', 'by_passage', passageId);
-  return list
-    .filter((g) => g.passageHash === passageHash && g.errorPolicy === errorPolicy)
-    .sort((a, b) => a.duration - b.duration);
-}
-
 export async function getDailyProgress(date: string): Promise<DailyProgress | undefined> {
   const db = await getDb();
   return db.get('daily_progress', date);
@@ -245,9 +201,7 @@ export async function clearAllDatabaseStores(): Promise<void> {
     'passage_user_states',
     'reading_progress',
     'practice_sessions',
-    'game_results',
     'leaderboard_entries',
-    'ghost_replays',
     'daily_progress',
     'achievements',
   ] as const;

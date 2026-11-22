@@ -8,15 +8,12 @@ import {
   deleteLeaderboardEntry,
   getAllAchievements,
   getAllDailyProgress,
-  getAllGameResults,
   getAllLeaderboardEntries,
   getAllPassageUserStates,
   getAllReadingProgress,
   getAllSessions,
   getCustomPassages,
   getDailyProgress,
-  getGameResultBySessionId,
-  getGhostReplaysByPassage,
   getPassageUserState,
   getReadingProgress,
   getSessionById,
@@ -55,6 +52,7 @@ function makeSession(overrides: Partial<PracticeSession> = {}): PracticeSession 
     wpm: 80,
     cpm: 0,
     bestSpeed: 88,
+    bestCombo: 40,
     consistency: 92,
     speedTimeline: [{ elapsedSeconds: 10, netSpeed: 80, rawSpeed: 82, accuracy: 98.7 }],
     errorTimeline: [],
@@ -72,14 +70,9 @@ describe('Storage & SessionCompletionService Integration', () => {
   });
 
   it('atomically saves session, auto-creates leaderboard entry, updates daily progress, and supports renaming player', async () => {
-    const session = makeSession({ id: 'sess-1', wpm: 82 });
+    const session = makeSession({ id: 'sess-1', wpm: 82, accuracy: 98.7 });
     await completePracticeSession({
       session,
-      passageHash: 'abc123',
-      ghostSamples: [
-        { elapsedMs: 0, progressRatio: 0, correctUnits: 0 },
-        { elapsedMs: 45_000, progressRatio: 1, correctUnits: 60 },
-      ],
       dailyGoalSeconds: 300,
       localDate: '2026-11-21',
     });
@@ -87,7 +80,6 @@ describe('Storage & SessionCompletionService Integration', () => {
     // Idempotent duplicate call must not create duplicate leaderboard rows
     await completePracticeSession({
       session,
-      passageHash: 'abc123',
       dailyGoalSeconds: 300,
       localDate: '2026-11-21',
     });
@@ -101,9 +93,7 @@ describe('Storage & SessionCompletionService Integration', () => {
     const daily = await getDailyProgress('2026-11-21');
     expect(daily?.practiceSeconds).toBe(45);
     expect(daily?.quests).toHaveLength(3);
-
-    const ghosts = await getGhostReplaysByPassage('builtin-en-001', 'abc123', 'correct-before-continue');
-    expect(ghosts).toHaveLength(1);
+    expect(daily?.quests[2]?.completed).toBe(true);
 
     // Switch Player / Edit Name updates both session and leaderboard atomically
     await updateSessionPlayerName('sess-1', 'Alice');
@@ -174,41 +164,56 @@ describe('Storage & SessionCompletionService Integration', () => {
     await clearCustomLibrary();
   });
 
-  it('persists settings in localStorage and supports game results, deletes, and clears', async () => {
+  it('persists settings in localStorage and unlocks Classic mode achievements, deletes, and clears', async () => {
     resetUserSettings();
     expect(loadUserSettings().activePlayerName).toBe('Player 1');
     saveUserSettings({ ...DEFAULT_USER_SETTINGS, activePlayerName: 'Bob', theme: 'light' });
     expect(loadUserSettings().activePlayerName).toBe('Bob');
 
-    const session = makeSession({ id: 'sess-game', language: 'zh', wpm: 0, cpm: 120, accuracy: 100 });
+    const timedSession = makeSession({
+      id: 'sess-time',
+      language: 'zh',
+      practiceType: 'time',
+      targetDurationSeconds: 60,
+      wpm: 0,
+      cpm: 120,
+      accuracy: 100,
+      bestCombo: 55,
+    });
     await completePracticeSession({
-      session,
-      gameResult: {
-        id: 'gr-1',
-        sessionId: 'sess-game',
-        gameMode: 'chase',
-        difficulty: 'normal',
-        outcome: 'win',
-        gameScore: 2500,
-        bestCombo: 55,
-        gameDuration: 45,
-        gameMetadata: { caught: true },
-      },
-      passageHash: 'h2',
+      session: timedSession,
       dailyGoalSeconds: 30,
       localDate: '2026-11-21',
     });
 
-    expect((await getSessionById('sess-game'))?.cpm).toBe(120);
-    expect((await getGameResultBySessionId('sess-game'))?.gameScore).toBe(2500);
-    expect(await getAllGameResults()).toHaveLength(1);
-    expect(await getAllDailyProgress()).toHaveLength(1);
-    expect((await getAllAchievements()).some((a) => a.achievementId === 'chase-champion' && a.unlockedAt)).toBe(true);
+    const focusSession = makeSession({
+      id: 'sess-focus',
+      language: 'en',
+      practiceType: 'focus',
+      wpm: 75,
+      accuracy: 96,
+      bestCombo: 20,
+    });
+    await completePracticeSession({
+      session: focusSession,
+      dailyGoalSeconds: 30,
+      localDate: '2026-11-22',
+    });
+
+    expect((await getSessionById('sess-time'))?.cpm).toBe(120);
+    expect(await getAllDailyProgress()).toHaveLength(2);
+
+    const achievements = await getAllAchievements();
+    expect(achievements.some((a) => a.achievementId === 'timed-sprinter' && a.unlockedAt)).toBe(true);
+    expect(achievements.some((a) => a.achievementId === 'focus-flow' && a.unlockedAt)).toBe(true);
+    expect(achievements.some((a) => a.achievementId === 'combo-master' && a.unlockedAt)).toBe(true);
 
     const lbs = await getAllLeaderboardEntries();
+    expect(lbs).toHaveLength(2);
     if (lbs[0]) await deleteLeaderboardEntry(lbs[0].id);
-    expect(await getAllLeaderboardEntries()).toHaveLength(0);
+    expect(await getAllLeaderboardEntries()).toHaveLength(1);
     await clearLeaderboard();
+    expect(await getAllLeaderboardEntries()).toHaveLength(0);
     await clearPracticeHistory();
     expect(await getAllSessions()).toHaveLength(0);
   });

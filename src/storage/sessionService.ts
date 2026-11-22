@@ -1,10 +1,7 @@
-import { generateDailyQuests } from '@/engine/games/challengeRules';
+import { generateDailyQuests } from '@/engine/quests/dailyQuests';
 import type {
   DailyProgress,
   DailyQuestItem,
-  GameResult,
-  GhostProgressSample,
-  GhostReplay,
   LeaderboardEntry,
   PracticeSession,
 } from '@/types/schema';
@@ -13,9 +10,6 @@ import { getDb } from './db';
 
 export interface CompleteSessionInput {
   readonly session: PracticeSession;
-  readonly gameResult?: GameResult;
-  readonly passageHash: string;
-  readonly ghostSamples?: readonly GhostProgressSample[];
   readonly dailyGoalSeconds: number;
   readonly localDate?: string;
 }
@@ -33,7 +27,7 @@ function getPreviousDateString(localDate: string): string {
   return getLocalDateString(dt);
 }
 
-function buildLeaderboardEntry(session: PracticeSession, gameResult?: GameResult): LeaderboardEntry {
+function buildLeaderboardEntry(session: PracticeSession): LeaderboardEntry {
   const speed = session.language === 'en' ? session.wpm : session.cpm;
   return {
     id: `lb-${session.id}`,
@@ -48,8 +42,8 @@ function buildLeaderboardEntry(session: PracticeSession, gameResult?: GameResult
     errorPolicy: session.errorPolicy,
     passageId: session.passageId,
     passageTitle: session.passageTitle,
-    rankingCategory: gameResult ? 'best-game-score' : 'best-speed',
-    score: gameResult ? gameResult.gameScore : speed,
+    rankingCategory: 'best-speed',
+    score: speed,
     speed,
     accuracy: session.accuracy,
     consistency: session.consistency,
@@ -61,29 +55,22 @@ function matchesQuestLang(quest: DailyQuestItem, session: PracticeSession): bool
   return quest.language === 'any' || quest.language === session.language;
 }
 
-function nextQuestValue(
-  quest: DailyQuestItem,
-  session: PracticeSession,
-  gameResult?: GameResult,
-): number {
+function nextQuestValue(quest: DailyQuestItem, session: PracticeSession): number {
   if (quest.type === 'duration' && matchesQuestLang(quest, session)) {
     return quest.currentValue + Math.round(session.duration);
   }
   if (quest.type === 'accuracy' && matchesQuestLang(quest, session)) {
     return Math.max(quest.currentValue, Math.floor(session.accuracy));
   }
-  const won = gameResult?.outcome === 'win' || gameResult?.outcome === 'perfect';
-  if (quest.type === 'game' && won) return quest.currentValue + 1;
+  if (quest.type === 'perfect' && session.accuracy >= 98) {
+    return quest.currentValue + 1;
+  }
   return quest.currentValue;
 }
 
-function updateQuestProgress(
-  quest: DailyQuestItem,
-  session: PracticeSession,
-  gameResult?: GameResult,
-): DailyQuestItem {
+function updateQuestProgress(quest: DailyQuestItem, session: PracticeSession): DailyQuestItem {
   if (quest.completed) return quest;
-  const nextVal = nextQuestValue(quest, session, gameResult);
+  const nextVal = nextQuestValue(quest, session);
   const completed = nextVal >= quest.targetValue;
   return {
     ...quest,
@@ -107,7 +94,6 @@ async function upsertDailyProgress(
   localDate: string,
   session: PracticeSession,
   dailyGoalSeconds: number,
-  gameResult?: GameResult,
 ): Promise<void> {
   const db = await getDb();
   const [existing, prevDay] = await Promise.all([
@@ -115,7 +101,7 @@ async function upsertDailyProgress(
     db.get('daily_progress', getPreviousDateString(localDate)),
   ]);
   const quests = (existing?.quests ?? generateDailyQuests(localDate)).map((q) =>
-    updateQuestProgress(q, session, gameResult),
+    updateQuestProgress(q, session),
   );
   const practiceSeconds = Math.round((existing?.practiceSeconds ?? 0) + session.duration);
   const goalCompleted = practiceSeconds >= dailyGoalSeconds;
@@ -130,49 +116,30 @@ async function upsertDailyProgress(
   });
 }
 
-async function saveOptionalGhostAndAchievements(
-  input: CompleteSessionInput,
-): Promise<void> {
+async function refreshAchievements(finishedAt: string): Promise<void> {
   const db = await getDb();
-  const { session, passageHash, ghostSamples } = input;
-  if (ghostSamples && ghostSamples.length > 1 && session.completed) {
-    const ghost: GhostReplay = {
-      id: `ghost-${session.id}`,
-      sessionId: session.id,
-      passageId: session.passageId,
-      passageHash,
-      language: session.language,
-      errorPolicy: session.errorPolicy,
-      duration: session.duration,
-      progressSamples: ghostSamples,
-      createdAt: session.finishedAt,
-    };
-    await db.put('ghost_replays', ghost);
-  }
-  const [existingAch, allSessions, allGames, allDaily] = await Promise.all([
+  const [existingAch, allSessions, allDaily] = await Promise.all([
     db.getAll('achievements'),
     db.getAll('practice_sessions'),
-    db.getAll('game_results'),
     db.getAll('daily_progress'),
   ]);
-  const evaluated = evaluateAchievements(existingAch, allSessions, allGames, allDaily, session.finishedAt);
+  const evaluated = evaluateAchievements(existingAch, allSessions, allDaily, finishedAt);
   for (const record of evaluated) await db.put('achievements', record);
 }
 
 export async function completePracticeSession(input: CompleteSessionInput): Promise<void> {
   const db = await getDb();
-  const { session, gameResult, dailyGoalSeconds } = input;
+  const { session, dailyGoalSeconds } = input;
   const localDate = input.localDate ?? getLocalDateString();
   if (await db.get('practice_sessions', session.id)) return;
 
   await db.put('practice_sessions', session);
-  if (gameResult) await db.put('game_results', gameResult);
   const existingLb = await db.getFromIndex('leaderboard_entries', 'by_session', session.id);
   if (!existingLb && session.completed) {
-    await db.put('leaderboard_entries', buildLeaderboardEntry(session, gameResult));
+    await db.put('leaderboard_entries', buildLeaderboardEntry(session));
   }
-  await upsertDailyProgress(localDate, session, dailyGoalSeconds, gameResult);
-  await saveOptionalGhostAndAchievements(input);
+  await upsertDailyProgress(localDate, session, dailyGoalSeconds);
+  await refreshAchievements(session.finishedAt);
 }
 
 export async function updateSessionPlayerName(sessionId: string, newPlayerName: string): Promise<void> {

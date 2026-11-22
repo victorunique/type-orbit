@@ -31,9 +31,10 @@ test.describe('Type Orbit - Comprehensive Browser E2E Scenarios', () => {
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByTestId('result-player-name')).toHaveText('Victor');
 
-    // Verify Leaderboard shows Victor under English (WPM) and not under Chinese (CPM)
+    // Verify Leaderboard shows Victor under English (WPM) with type filter and not under Chinese (CPM)
     await page.goto('/leaderboard');
     await expect(page.getByTestId('leaderboard-row').first()).toContainText('Victor');
+    await expect(page.getByTestId('lb-type-filter')).toBeVisible();
     await page.getByTestId('lb-lang-zh').click();
     await expect(page.getByTestId('leaderboard-row')).toHaveCount(0);
   });
@@ -70,29 +71,36 @@ test.describe('Type Orbit - Comprehensive Browser E2E Scenarios', () => {
     await expect(page.getByTestId('dev-sandbox-page')).toContainText('Cursor: 4');
   });
 
-  test('3. Game modes HUDs (Race, Challenge, Chase) and Esc pause/resume', async ({ page }) => {
+  test('3. Classic 4-card Play hub (Passage, Time, Focus, Custom), Focus distraction-free UI, and Esc pause/resume', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByTestId('mode-card-classic')).toBeVisible();
-    await expect(page.getByTestId('mode-card-race')).toBeVisible();
-    await expect(page.getByTestId('mode-card-challenge')).toBeVisible();
-    await expect(page.getByTestId('mode-card-chase')).toBeVisible();
+    await expect(page.getByTestId('mode-card-passage')).toBeVisible();
+    await expect(page.getByTestId('mode-card-time')).toBeVisible();
+    await expect(page.getByTestId('mode-card-focus')).toBeVisible();
+    await expect(page.getByTestId('mode-card-custom')).toBeVisible();
 
-    // Race HUD
-    await page.getByTestId('play-race-btn').click();
-    await expect(page.getByTestId('race-track-hud')).toBeVisible();
+    // Time card duration selection + countdown display
+    await page.getByTestId('time-duration-30').click();
+    await page.getByTestId('play-time-btn').click();
+    await expect(page.getByTestId('typing-viewport')).toBeVisible();
+    await expect(page.getByTestId('live-time')).toHaveText('30s');
 
-    // Challenge HUD + Esc pause/resume
-    await page.goto('/play/challenge?lang=en&sub=perfect-run');
-    await expect(page.getByTestId('challenge-hud')).toBeVisible();
+    // Esc pause/resume
     await page.getByTestId('typing-hidden-input').focus();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('pause-overlay')).toBeVisible();
     await page.getByRole('button', { name: 'Resume Typing' }).click();
     await expect(page.getByTestId('pause-overlay')).toHaveCount(0);
 
-    // Chase HUD
-    await page.goto('/play/chase?lang=zh&diff=normal');
-    await expect(page.getByTestId('chase-hud')).toBeVisible();
+    // Focus mode hides live metrics bar
+    await page.goto('/');
+    await page.getByTestId('play-focus-btn').click();
+    await expect(page.getByTestId('typing-viewport')).toBeVisible();
+    await expect(page.getByTestId('live-speed')).toHaveCount(0);
+
+    // Custom card routes to Library import tab
+    await page.goto('/');
+    await page.getByTestId('play-custom-btn').click();
+    await expect(page.getByTestId('import-title-input')).toBeVisible();
   });
 
   test('4. Library 240 curated passages search, filter, and unsupported PDF import rejection', async ({ page }) => {

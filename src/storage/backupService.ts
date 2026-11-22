@@ -1,8 +1,6 @@
 import type {
   AchievementRecord,
   DailyProgress,
-  GameResult,
-  GhostReplay,
   LeaderboardEntry,
   Passage,
   PassageUserState,
@@ -20,9 +18,7 @@ export interface ExportBundle {
   readonly passageUserStates: readonly PassageUserState[];
   readonly readingProgress: readonly ReadingProgress[];
   readonly practiceSessions: readonly PracticeSession[];
-  readonly gameResults: readonly GameResult[];
   readonly leaderboardEntries: readonly LeaderboardEntry[];
-  readonly ghostReplays: readonly GhostReplay[];
   readonly dailyProgress: readonly DailyProgress[];
   readonly achievements: readonly AchievementRecord[];
 }
@@ -41,9 +37,7 @@ export async function exportAllData(settings: UserSettings): Promise<string> {
     passageUserStates: await db.getAll('passage_user_states'),
     readingProgress: await db.getAll('reading_progress'),
     practiceSessions: await db.getAll('practice_sessions'),
-    gameResults: await db.getAll('game_results'),
     leaderboardEntries: await db.getAll('leaderboard_entries'),
-    ghostReplays: await db.getAll('ghost_replays'),
     dailyProgress: await db.getAll('daily_progress'),
     achievements: await db.getAll('achievements'),
   };
@@ -70,9 +64,7 @@ async function restoreBundleStores(bundle: ExportBundle): Promise<void> {
   await putAll(bundle.passageUserStates, (i) => db.put('passage_user_states', i));
   await putAll(bundle.readingProgress, (i) => db.put('reading_progress', i));
   await putAll(bundle.practiceSessions, (i) => db.put('practice_sessions', i));
-  await putAll(bundle.gameResults, (i) => db.put('game_results', i));
   await putAll(bundle.leaderboardEntries, (i) => db.put('leaderboard_entries', i));
-  await putAll(bundle.ghostReplays, (i) => db.put('ghost_replays', i));
   await putAll(bundle.dailyProgress, (i) => db.put('daily_progress', i));
   await putAll(bundle.achievements, (i) => db.put('achievements', i));
 }

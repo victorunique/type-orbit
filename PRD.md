@@ -1,10 +1,10 @@
 # Type Orbit — Product Requirements Document
 
-**Version:** 1.0  
+**Version:** 1.1 (Classic-Focused Scope Revision)  
 **Status:** Product Design Specification  
 **Product Name:** Type Orbit  
 **Project Directory:** `type-orbit`  
-**Product Type:** Browser-based Typing Practice & Game  
+**Product Type:** Browser-based Classic Typing Practice App  
 **UI Language:** English  
 **Typing Languages:** English and Simplified Chinese  
 **Primary Platform:** Desktop / Laptop  
@@ -12,6 +12,8 @@
 **Hosting:** Cloudflare Pages  
 **Architecture:** Client-side Only  
 **Backend / Authentication / AI Services:** Not Required
+
+> **v1.1 范围修订说明**：经实际体验评估，移除原设计中的 `Race`、`Challenge`、`Chase` 三种游戏模式及相关 Ghost Replay / Game Score 体系，产品聚焦纯粹高效的 **Classic** 打字练习体验。Play 首页重构为 4 张 Classic 核心卡片（`Passage`、`Time`、`Focus`、`Custom`），排行榜改为按 Classic 练习类型筛选，成就与每日任务同步对齐 Classic。原第 9 / 10 / 11 章及 Ghost 相关章节已归档废弃。
 
 ---
 
