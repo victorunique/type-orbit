@@ -103,12 +103,12 @@ test.describe('Type Orbit - Comprehensive Browser E2E Scenarios', () => {
     await expect(page.getByTestId('import-title-input')).toBeVisible();
   });
 
-  test('4. Library 240 curated passages search, filter, and unsupported PDF import rejection', async ({ page }) => {
+  test('4. Library 200 curated passages search, filter, and unsupported PDF import rejection', async ({ page }) => {
     await page.goto('/library');
-    await expect(page.getByText('240 curated bilingual passages')).toBeVisible();
+    await expect(page.getByText('200 curated bilingual passages')).toBeVisible();
 
-    await page.getByTestId('library-search-input').fill('Kepler');
-    await expect(page.getByText('Orbital Mechanics and Kepler Laws').first()).toBeVisible();
+    await page.getByTestId('library-search-input').fill('Coffee');
+    await expect(page.getByText('First Sip of Morning Coffee').first()).toBeVisible();
 
     await page.getByTestId('library-tab-import').click();
     await page.getByTestId('import-file-input').setInputFiles({

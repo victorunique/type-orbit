@@ -21,7 +21,7 @@ Most typing apps either force online accounts, ignore Chinese IME ergonomics, or
 Type Orbit follows a **Modular Client-Side Clean Architecture (Pure Core + Imperative Shell)** detailed in [system_design.md](./system_design.md) and [ui_ux_design.md](./ui_ux_design.md):
 
 1. **Core Engine (`src/engine/`)**: 100% pure TypeScript modules (`matcher`, `scoring`, `timing`, `typing`, `quests`) with explicit input/output contracts, zero React/DOM dependencies, and standalone CLI entry points.
-2. **Content Layer (`src/content/`, `public/content/`)**: 240 curated authoritative bilingual passages (120 English, 120 Simplified Chinese across 8 categories) split into `manifest.json` + 16 on-demand static JSON chunks, plus pure-text `.txt` / `.md` import, cleaning, and sentence-boundary segmentation.
+2. **Content Layer (`src/content/`, `public/content/`)**: 200 curated bilingual passages (100 English, 100 Simplified Chinese across 8 categories and 4 length levels) split into `manifest.json` + 16 on-demand static JSON chunks, plus pure-text `.txt` / `.md` import, cleaning, and sentence-boundary segmentation.
 3. **Persistence Layer (`src/storage/`)**: `localStorage` for instant theme/player settings and `IndexedDB` (`type-orbit-db v1`) with 7 object stores (`custom_passages`, `passage_user_states`, `reading_progress`, `practice_sessions`, `leaderboard_entries`, `daily_progress`, `achievements`).
 4. **Presentation Layer (`src/pages/`, `src/components/`)**: React 19 + Tailwind CSS v4 + Zustand with a 4-card Classic Play Hub (`Passage`, `Time`, `Focus`, `Custom`), windowed 5-line `InPlaceTypingViewport`, SVG speed/error charts, and an isolated manual test sandbox (`/dev-sandbox`).
 
@@ -46,7 +46,7 @@ Type Orbit follows a **Modular Client-Side Clean Architecture (Pure Core + Imper
 npm install
 ```
 
-### 2. Build & Validate the 240-Passage Curated Corpus
+### 2. Build & Validate the 200-Passage Curated Corpus
 
 ```bash
 npm run corpus:build
